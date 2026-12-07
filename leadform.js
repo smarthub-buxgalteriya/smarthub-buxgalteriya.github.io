@@ -12,6 +12,9 @@
   var KEY = "sb_publishable_V9ZPihdgRnZlzMV182AMbA_orZj6OXx"; // публичный ключ сайта, тот же, что в его коде
   var script = document.currentScript;
   var CODE = (script && script.dataset.code) || "";
+  // Копия заявки в Google Таблицу (скрипт таблицы — sheet-script.gs). Пусто — не отправлять.
+  var SHEET_URL = "https://script.google.com/macros/s/AKfycbyXRbg7AuYxcQsIVrViADRMcHjBM_hLNJMXW5trTtSfTUqHfKNjnjojp146piPs9mg7/exec";
+  var SHEET_CODES = ["A", "B"]; // с каких лендингов слать в таблицу
   var BOT = "https://t.me/SmartBux_bot"; // кнопка на экране «спасибо» после заявки — как на сайте
   var TG = "https://t.me/smarthubmanager?text=" +
     encodeURIComponent("Assalomu alaykum! Buxgalteriya kursini sotib olmoqchi edim." + (CODE ? " #" + CODE : ""));
@@ -179,6 +182,12 @@
       submittedAt: new Date().toISOString()
     };
     busy = true;
+    if (SHEET_URL && SHEET_CODES.indexOf(CODE) !== -1) {
+      // text/plain + no-cors: Google Apps Script принимает без предварительного запроса; ответ не нужен
+      fetch(SHEET_URL, { method: "POST", mode: "no-cors", keepalive: true,
+        headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+        .catch(function (e) { console.error("Sheet submit error:", e); });
+    }
     var btn = form.querySelector(".lf-submit");
     btn.disabled = true;
     btn.textContent = "Yuborilmoqda…";
