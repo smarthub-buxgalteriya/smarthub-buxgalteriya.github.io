@@ -14,7 +14,7 @@
   var CODE = (script && script.dataset.code) || "";
   // Копия заявки в Google Таблицу (скрипт таблицы — sheet-script.gs). Пусто — не отправлять.
   var SHEET_URL = "https://script.google.com/macros/s/AKfycbzNHVq8PerWNXgG8X303krxq_NINPY9FzChVLH85Lymdtj8EJxX6Gu-fkEx-rR6xQTL/exec";
-  var SHEET_CODES = ["A", "B"]; // с каких лендингов слать в таблицу
+  var SHEET_CODES = ["A", "B"]; // эти лендинги шлют в таблицу + amoCRM (Shodiyor) вместо сайта
   var BOT = "https://t.me/SmartBux_bot"; // кнопка на экране «спасибо» после заявки — как на сайте
   var TG = "https://t.me/smarthubmanager?text=" +
     encodeURIComponent("Assalomu alaykum! Buxgalteriya kursini sotib olmoqchi edim." + (CODE ? " #" + CODE : ""));
@@ -182,21 +182,29 @@
       submittedAt: new Date().toISOString()
     };
     busy = true;
-    if (SHEET_URL && SHEET_CODES.indexOf(CODE) !== -1) {
-      // text/plain + no-cors: Google Apps Script принимает без предварительного запроса; ответ не нужен
-      fetch(SHEET_URL, { method: "POST", mode: "no-cors", keepalive: true,
-        headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
-        .catch(function (e) { console.error("Sheet submit error:", e); });
-    }
     var btn = form.querySelector(".lf-submit");
     btn.disabled = true;
     btn.textContent = "Yuborilmoqda…";
-    fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + KEY },
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + " " + t); });
+    var req;
+    if (SHEET_URL && SHEET_CODES.indexOf(CODE) !== -1) {
+      // Эти лендинги шлют только в Google Таблицу + amoCRM (воронка Shodiyor), не на сайт:
+      // функция сайта сама создаёт сделку в основной воронке, получился бы дубль.
+      // text/plain — Google Apps Script принимает без предварительного запроса CORS.
+      req = fetch(SHEET_URL, { method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body)
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) throw new Error("sheet: " + JSON.stringify(j));
+      });
+    } else {
+      req = fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + KEY },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + " " + t); });
+      });
+    }
+    req.then(function () {
       done = true;
       render();
       if (window.fbq) window.fbq("track", "Lead");
