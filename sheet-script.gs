@@ -7,7 +7,7 @@
  * amoCRM: Настройки проекта (шестерёнка) → Свойства скрипта:
  *   AMO_DOMAIN      — адрес аккаунта, например smarthub.amocrm.ru
  *   AMO_TOKEN       — долгосрочный токен интеграции amoCRM
- *   AMO_PIPELINE_ID — (необязательно) ID воронки; пусто — основная воронка
+ *   AMO_PIPELINE_ID — (необязательно) ID воронки; пусто — Shodiyor (AMO_PIPELINE_DEFAULT)
  * Пока AMO_DOMAIN/AMO_TOKEN не заданы, заявки пишутся только в таблицу.
  */
 // ID таблицы (из её адреса). Нужен, если скрипт создан отдельно, а не через «Расширения → Apps Script»
@@ -15,8 +15,17 @@ const SPREADSHEET_ID = "15EG_3FFJjAwJ49zL6JndMbObgISVc5cmAz6Yfihvgoo";
 const SHEET_NAME = "Заявки";
 const HEADERS = ["Дата (Ташкент)", "Лендинг", "Имя", "Телефон", "Доп. телефон", "Возраст", "Сейчас",
   "Главная цель", "Готов платить", "Когда начать", "utm_source", "utm_campaign", "utm_content", "Страница", "amoCRM"];
-const QUESTIONS = [["age", "Возраст"], ["status", "Сейчас"], ["goal", "Главная цель"],
-  ["ready", "Готов платить за обучение"], ["when", "Когда начать"]];
+// Воронка amoCRM по умолчанию — Shodiyor. Другую можно задать свойством AMO_PIPELINE_ID.
+const AMO_PIPELINE_DEFAULT = 10342434;
+// Поля карточки сделки amoCRM (ID полей), куда пишутся ответы квиза — так же, как заявки с сайта
+const AMO_QUIZ_FIELDS = {
+  age: 1050990,     // Yoshingiz?
+  status: 1058135,  // Hozirgi asosiy faoliyatingiz nima?
+  goal: 1058133,    // Nega aynan hozir buxgalteriyani o'rganmoqchisiz?
+  ready: 1055939,   // Sabab
+  when: 1058631     // Hozirgi kunda nima bilan bandsiz?
+};
+const AMO_UTM_FIELDS = { utm_source: 1036339, utm_medium: 1036335, utm_campaign: 1036337, utm_content: 1036333, utm_term: 1036341 };
 
 // Запустить один раз вручную: создаёт лист с заголовками (и Google спросит разрешение на доступ к таблице)
 function setup() {
@@ -74,18 +83,27 @@ function sendToAmo(d) {
 
   const phones = [{ value: String(d.phone || ""), enum_code: "MOB" }];
   if (d.phone2 && String(d.phone2).length > 5) phones.push({ value: String(d.phone2), enum_code: "OTHER" });
+  // ответы квиза и UTM — в поля карточки сделки
+  const fields = [];
+  Object.keys(AMO_QUIZ_FIELDS).forEach(k => {
+    if (d[k]) fields.push({ field_id: AMO_QUIZ_FIELDS[k], values: [{ value: String(d[k]) }] });
+  });
+  Object.keys(AMO_UTM_FIELDS).forEach(k => {
+    const v = param(page, k);
+    if (v) fields.push({ field_id: AMO_UTM_FIELDS[k], values: [{ value: v }] });
+  });
   const item = {
     source_name: "Лендинг " + code,
     source_uid: "landing-" + code,
     created_at: now,
     metadata: { form_id: "landing-" + code, form_name: "Квиз — лендинг " + code, form_page: page, form_sent_at: now },
     _embedded: {
-      leads: [{ name: "Лендинг " + code + " — " + (d.name || "без имени"), _embedded: { tags: [{ name: "лендинг " + code }] } }],
+      leads: [{ name: "Лендинг " + code + " — " + (d.name || "без имени"), custom_fields_values: fields,
+        _embedded: { tags: [{ name: "лендинг " + code }] } }],
       contacts: [{ name: String(d.name || "Без имени"), custom_fields_values: [{ field_code: "PHONE", values: phones }] }]
     }
   };
-  const pipeline = (props.getProperty("AMO_PIPELINE_ID") || "").trim();
-  if (pipeline) item.pipeline_id = Number(pipeline);
+  item.pipeline_id = Number((props.getProperty("AMO_PIPELINE_ID") || "").trim() || AMO_PIPELINE_DEFAULT);
 
   const r = UrlFetchApp.fetch(base + "/leads/unsorted/forms", {
     method: "post", contentType: "application/json", headers: headers,
@@ -95,20 +113,7 @@ function sendToAmo(d) {
   if (r.getResponseCode() !== 200) return "ошибка " + r.getResponseCode() + ": " + body.slice(0, 300);
   const un = ((JSON.parse(body)._embedded || {}).unsorted || [])[0] || {};
   const leadId = (((un._embedded || {}).leads || [])[0] || {}).id;
-  if (!leadId) return "создано, но нет ID сделки: " + body.slice(0, 200);
-
-  // примечание в сделку: ответы квиза, реклама, страница
-  const lines = ["Заявка с лендинга " + code, ""];
-  QUESTIONS.forEach(q => { if (d[q[0]]) lines.push(q[1] + ": " + d[q[0]]); });
-  ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach(k => {
-    const v = param(page, k); if (v) lines.push(k + ": " + v);
-  });
-  lines.push("", "Страница: " + page);
-  const n = UrlFetchApp.fetch(base + "/leads/" + leadId + "/notes", {
-    method: "post", contentType: "application/json", headers: headers,
-    payload: JSON.stringify([{ note_type: "common", params: { text: lines.join("\n") } }]), muteHttpExceptions: true
-  });
-  return "сделка " + leadId + (n.getResponseCode() === 200 ? "" : " (примечание не добавлено: " + n.getResponseCode() + ")");
+  return leadId ? "сделка " + leadId : "создано, но нет ID сделки: " + body.slice(0, 200);
 }
 
 // Запустить вручную после ввода токена: отправляет тестовую заявку прямо в amoCRM (в таблицу не пишет)
