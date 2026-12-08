@@ -4,6 +4,8 @@
  * Затем: Начать развёртывание → Новое развёртывание → Тип «Веб-приложение»,
  * «Запуск от имени» — я, «У кого есть доступ» — Все. Ссылку /exec вставить в leadform.js (SHEET_URL).
  */
+// ID таблицы (из её адреса). Нужен, если скрипт создан отдельно, а не через «Расширения → Apps Script»
+const SPREADSHEET_ID = "15EG_3FFJjAwJ49zL6JndMbObgISVc5cmAz6Yfihvgoo";
 const SHEET_NAME = "Заявки";
 const HEADERS = ["Дата (Ташкент)", "Лендинг", "Имя", "Телефон", "Доп. телефон", "Возраст", "Сейчас",
   "Главная цель", "Готов платить", "Когда начать", "utm_source", "utm_campaign", "utm_content", "Страница"];
@@ -14,7 +16,7 @@ function setup() {
 }
 
 function getSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME, 0);
   if (sh.getLastRow() === 0) {
     sh.appendRow(HEADERS);

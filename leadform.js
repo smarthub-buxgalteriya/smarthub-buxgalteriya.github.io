@@ -13,7 +13,7 @@
   var script = document.currentScript;
   var CODE = (script && script.dataset.code) || "";
   // Копия заявки в Google Таблицу (скрипт таблицы — sheet-script.gs). Пусто — не отправлять.
-  var SHEET_URL = "https://script.google.com/macros/s/AKfycbyXRbg7AuYxcQsIVrViADRMcHjBM_hLNJMXW5trTtSfTUqHfKNjnjojp146piPs9mg7/exec";
+  var SHEET_URL = "https://script.google.com/macros/s/AKfycbzNHVq8PerWNXgG8X303krxq_NINPY9FzChVLH85Lymdtj8EJxX6Gu-fkEx-rR6xQTL/exec";
   var SHEET_CODES = ["A", "B"]; // с каких лендингов слать в таблицу
   var BOT = "https://t.me/SmartBux_bot"; // кнопка на экране «спасибо» после заявки — как на сайте
   var TG = "https://t.me/smarthubmanager?text=" +
