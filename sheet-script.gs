@@ -17,6 +17,8 @@ const HEADERS = ["Дата (Ташкент)", "Лендинг", "Имя", "Те�
   "Главная цель", "Готов платить", "Когда начать", "utm_source", "utm_campaign", "utm_content", "Страница", "amoCRM"];
 // Воронка amoCRM по умолчанию — Shodiyor. Другую можно задать свойством AMO_PIPELINE_ID.
 const AMO_PIPELINE_DEFAULT = 10342434;
+// Отдельные воронки по коду источника (поле landing): заявки с сайта smarthub-education.uz — в первую «Воронку»
+const AMO_PIPELINE_BY_CODE = { SITE: 9700974 };
 // Поля карточки сделки amoCRM (ID полей), куда пишутся ответы квиза — так же, как заявки с сайта
 const AMO_QUIZ_FIELDS = {
   age: 1050990,     // Yoshingiz?
@@ -103,7 +105,8 @@ function sendToAmo(d) {
       contacts: [{ name: String(d.name || "Без имени"), custom_fields_values: [{ field_code: "PHONE", values: phones }] }]
     }
   };
-  item.pipeline_id = Number((props.getProperty("AMO_PIPELINE_ID") || "").trim() || AMO_PIPELINE_DEFAULT);
+  item.pipeline_id = Number(AMO_PIPELINE_BY_CODE[code.toUpperCase()] ||
+    (props.getProperty("AMO_PIPELINE_ID") || "").trim() || AMO_PIPELINE_DEFAULT);
 
   const r = UrlFetchApp.fetch(base + "/leads/unsorted/forms", {
     method: "post", contentType: "application/json", headers: headers,
